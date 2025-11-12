@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>Guess the Number — Hacker Edition</title>
+
+  <style>
+    /* -----------------------------
+       Hacker / Terminal Theme — Responsive
+       ------------------------------ */
+    :root{
+      --bg:#000;             /* page background */
+      --panel:#060606;       /* panel background */
+      --neon:#00ff66;        /* success/primary neon green */
+      --danger:#ff0033;      /* error red */
+      --muted:#0f1720;       /* dark muted */
+      --radius:12px;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0}
+    body{
+      background: radial-gradient(ellipse at 20% 10%, rgba(0,255,102,0.03), transparent 15%),
+                  radial-gradient(ellipse at 80% 90%, rgba(0,0,0,0.2), transparent 20%),
+                  var(--bg);
+      color:var(--neon);
+      font-family: "Courier New",ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+      display:flex;align-items:center;justify-content:center;padding:clamp(12px,2vw,24px);
+      line-height:1.4;
+    }
+
+    /* Background matrix effect */
+    .matrix{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;
+      background-image: linear-gradient(180deg, rgba(0,255,102,0.02) 0, rgba(0,255,102,0.00) 30%)}
+    .matrix:before{content:"";position:absolute;inset:-10%;background-image:repeating-linear-gradient(90deg, rgba(0,255,102,0.015) 0 1px, transparent 1px 10px);
+      transform:skewY(-12deg);opacity:0.35;filter:blur(10px);animation:slide 12s linear infinite}
+    @keyframes slide{from{transform:translateX(-30%) skewY(-12deg)}to{transform:translateX(30%) skewY(-12deg)}}
+
+    /* Terminal container */
+    .terminal{position:relative;z-index:2;width:min(100%,1060px);background:linear-gradient(180deg,#040404,#0b0b0b);
+      border-radius:calc(var(--radius)+6px);padding:clamp(12px,2vw,20px);border:1px solid rgba(0,255,102,0.12);
+      box-shadow:0 10px 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.02);overflow:hidden}
+
+    /* Header */
+    .term-head{display:flex;align-items:center;gap:12px;margin-bottom:clamp(8px,1.5vw,18px)}
+    .dots{display:flex;gap:6px}
+    .dot{width:12px;height:12px;border-radius:999px;background:#111;border:1px solid rgba(255,255,255,0.04)}
+    .title{margin-left:auto;color:rgba(0,255,102,0.9);font-weight:700;font-size:clamp(12px,1.4vw,14px)}
+
+    /* Grid layout */
+    .content{display:grid;grid-template-columns:1fr 380px;gap:clamp(10px,2vw,18px)}
+    @media (max-width: 980px){ .content{grid-template-columns:1fr 340px} }
+    @media (max-width: 820px){ .content{grid-template-columns:1fr} }
+
+    /* Console */
+    .console{background:linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0.15));
+      border:1px solid rgba(0,255,102,0.06);padding:clamp(10px,2vw,16px);border-radius:10px;
+      min-height:28vh;max-height:52vh;overflow:auto;font-size:clamp(12px,1.6vw,13.5px);color:var(--neon);
+      box-shadow:inset 0 0 30px rgba(0,255,102,0.02)}
+    .console .line{white-space:pre-wrap;margin:6px 0}
+    .console .muted{color:rgba(0,255,102,0.35)}
+
+    /* Right controls */
+    .right{background:linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.05));
+      border-radius:10px;padding:clamp(10px,2vw,16px);border:1px solid rgba(0,255,102,0.06);
+      display:flex;flex-direction:column;gap:12px}
+
+    .label{font-size:clamp(10px,1.6vw,12px);color:rgba(0,255,102,0.75);letter-spacing:1px}
+
+    /* Prompt */
+    .prompt{display:flex;gap:10px;align-items:center}
+    .prompt .cursor{background:rgba(0,255,102,0.06);padding:6px 8px;border-radius:6px;border:1px solid rgba(0,255,102,0.08);color:var(--neon)}
+    input[type=number]{flex:1;padding:14px;border-radius:10px;border:1px solid rgba(0,255,102,0.16);background:#030303;color:var(--neon);font-family:inherit;font-size:clamp(14px,2vw,16px);
+      outline:none;box-shadow:inset 0 -6px 18px rgba(0,0,0,0.6)}
+    input[type=number]::placeholder{color:rgba(0,255,102,0.25)}
+    /* Bigger tap-targets on touch */
+    @media (hover:none){ input[type=number]{padding:16px} }
+
+    /* Buttons */
+    .btn{padding:14px 16px;border-radius:10px;border:1px solid rgba(0,255,102,0.16);background:transparent;color:var(--neon);cursor:pointer;font-weight:800;font-size:clamp(13px,2vw,15px)}
+    .btn:hover{background:rgba(0,255,102,0.08)}
+    .btn.secondary{border-color:rgba(255,0,51,0.2);color:var(--danger)}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .btn-row{display:flex;gap:10px}
+    @media (max-width:480px){ .btn-row{flex-direction:column} .btn{width:100%} }
+
+    /* Attempts / Range */
+    .meta{display:flex;justify-content:space-between;gap:8px;align-items:center;color:rgba(0,255,102,0.85);font-size:clamp(12px,1.8vw,13px)}
+
+    /* Feedback */
+    .feedback{padding:12px;border-radius:10px;border:1px solid rgba(0,255,102,0.16);min-height:48px;background:linear-gradient(180deg,rgba(0,0,0,0.2),transparent);
+      display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(14px,2vw,16px);color:var(--neon);transition:transform .2s ease, filter .2s ease}
+    .feedback.err{color:var(--danger);border-color:rgba(255,0,51,0.28);transform:scale(1.01)}
+    .feedback.ok{color:var(--neon);border-color:rgba(0,255,102,0.34);transform:scale(1.01)}
+
+    /* Guess chips */
+    .chips{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{padding:6px 8px;border-radius:8px;border:1px solid rgba(0,255,102,0.12);background:rgba(0,255,102,0.03);color:var(--neon);font-size:clamp(11px,1.6vw,13px)}
+
+    /* Game Over overlay */
+    .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.85));
+      backdrop-filter:blur(2px);z-index:8;flex-direction:column;gap:14px;padding:clamp(16px,4vw,30px);opacity:0;pointer-events:none;transform:scale(1.02);transition:all .35s ease}
+    .overlay.show{opacity:1;pointer-events:auto;transform:scale(1)}
+    .go{color:var(--danger);font-size:clamp(26px,5vw,40px);font-weight:900;letter-spacing:6px;text-transform:uppercase;position:relative;filter:drop-shadow(0 8px 20px rgba(255,0,51,0.12));animation:go-glitch 320ms infinite steps(2)}
+    @keyframes go-glitch{0%{text-shadow:2px 2px rgba(0,255,102,0.06)}25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}100%{transform:translateX(0)}}
+    .go-sub{color:rgba(255,0,51,0.85);font-size:clamp(12px,2.4vw,14px);letter-spacing:1px;text-align:center}
+    .restart{padding:14px 18px;border-radius:10px;background:transparent;border:1px solid var(--neon);color:var(--neon);font-weight:900;cursor:pointer;font-size:clamp(13px,2vw,15px)}
+    .restart:hover{background:rgba(0,255,102,0.08)}
+
+    /* Respect reduced motion */
+    @media (prefers-reduced-motion: reduce){
+      .matrix:before, .go { animation:none }
+      .feedback { transition:none }
+    }
+  </style>
+</head>
+<body>
+  <div class="matrix" aria-hidden="true"></div>
+
+  <main class="terminal" role="application" aria-label="Guess the Number Hacker Game">
+    <div class="term-head">
+      <div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      <div class="title">~ user@hacking: guess-number</div>
+    </div>
+
+    <div class="content">
+      <!-- Console -->
+      <section class="console" id="console" aria-live="polite">
+        <div class="line muted">booting secure guessing subroutine...</div>
+        <div class="line muted">protocol: single-player / stealth mode</div>
+        <div class="line muted">seed generated. target: <span id="debug" class="muted">hidden</span></div>
+        <div class="line" id="log">-- session log --</div>
+      </section>
+
+      <!-- Controls -->
+      <aside class="right">
+        <div>
+          <div class="label">ENTER GUESS</div>
+          <div class="prompt" style="margin-top:8px">
+            <div class="cursor">➜</div>
+            <input id="guess" type="number" min="1" max="100" inputmode="numeric" placeholder="1 - 100" aria-label="Enter your guess" />
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:6px">
+          <button id="check" class="btn">CHECK</button>
+          <button id="giveup" class="btn secondary">GIVE UP</button>
+        </div>
+
+        <div class="feedback" id="feedback">Status: Ready — make your move</div>
+
+        <div class="meta">
+          <div>Attempts: <strong id="attempts">0</strong>/10</div>
+          <div>Range: <span class="muted">1 - 100</span></div>
+        </div>
+
+        <div>
+          <div class="label">Guesses</div>
+          <div class="chips" id="chips" aria-live="polite"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Game Over overlay -->
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true">
+      <div class="go">GAME OVER</div>
+      <div class="go-sub" id="go-sub">SECURITY BREACH: attempts exhausted</div>
+      <button class="restart" id="restart">Restart (Reboot)</button>
+    </div>
+  </main>
+
+  <script>
+    // DOM refs
+    const guessInput = document.getElementById('guess');
+    const checkBtn = document.getElementById('check');
+    const giveUpBtn = document.getElementById('giveup');
+    const feedback = document.getElementById('feedback');
+    const attemptsEl = document.getElementById('attempts');
+    const chips = document.getElementById('chips');
+    const consoleEl = document.getElementById('console');
+    const logEl = document.getElementById('log');
+    const overlay = document.getElementById('overlay');
+    const restartBtn = document.getElementById('restart');
+
+    const maxAttempts = 10;
+    let secret = rand(1,100);
+    let attempts = 0;
+    let over = false;
+
+    function rand(min,max){ return Math.floor(Math.random()*(max-min+1))+min }
+
+    function appendLog(text, cls=''){
+      const time = new Date().toLocaleTimeString();
+      const el = document.createElement('div');
+      el.className = 'line '+cls;
+      el.textContent = `[${time}] ${text}`;
+      consoleEl.appendChild(el);
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
+
+    function setFeedback(text, ok=false){
+      feedback.textContent = text;
+      feedback.classList.remove('err','ok');
+      void feedback.offsetWidth; // restart animation
+      feedback.classList.add(ok ? 'ok' : 'err');
+    }
+
+    function addChip(text, isOk){
+      const c = document.createElement('span');
+      c.className = 'chip';
+      c.textContent = text;
+      if(!isOk){ c.style.borderColor = 'rgba(255,0,51,0.28)'; c.style.color = 'var(--danger)'; }
+      chips.appendChild(c);
+    }
+
+    function finish(win=false){
+      over = true; guessInput.disabled = true; checkBtn.disabled = true; giveUpBtn.disabled = true;
+      if(win){
+        setFeedback('🎉 ACCESS GRANTED — You cracked it!', true);
+        appendLog('ACCESS GRANTED — target compromised');
+      } else {
+        setFeedback('💀 ACCESS DENIED — too many attempts', false);
+        appendLog(`ACCESS DENIED — target was ${secret}`);
+        setTimeout(()=>{
+          document.getElementById('go-sub').textContent = `TARGET WAS: ${secret} — security lockout`;
+          overlay.classList.add('show');
+        },500);
+      }
+    }
+
+    function reset(){
+      secret = rand(1,100); attempts = 0; over = false;
+      attemptsEl.textContent = attempts; chips.innerHTML = '';
+      // retain first 3 static lines; remove dynamic ones
+      const lines = Array.from(consoleEl.querySelectorAll('.line'));
+      lines.forEach((ln,i)=>{ if(i>2) ln.remove(); });
+      logEl.textContent = '-- session log --';
+      guessInput.value = ''; guessInput.disabled = false; checkBtn.disabled = false; giveUpBtn.disabled = false;
+      overlay.classList.remove('show');
+      setFeedback('Status: New session initialized', true);
+      appendLog('New session started');
+    }
+
+    function handleCheck(){
+      if(over) return;
+      const raw = guessInput.value.trim();
+      if(raw === ''){ setFeedback('enter a whole number between 1 and 100', false); return }
+      const num = Number(raw);
+      if(!Number.isInteger(num) || num<1 || num>100){ setFeedback('invalid input — use 1..100', false); return }
+
+      attempts++; attemptsEl.textContent = attempts;
+      appendLog(`GUESS ${attempts}: ${num}`); addChip(String(num), false);
+
+      if(num === secret){ addChip(`✔ ${num}`, true); appendLog('RESULT: MATCH'); finish(true); return }
+
+      if(num < secret){ setFeedback('⬆ too low — increase value', false); appendLog('HINT: too low') }
+      else { setFeedback('⬇ too high — lower value', false); appendLog('HINT: too high') }
+
+      if(attempts >= maxAttempts){ finish(false) }
+      guessInput.select();
+    }
+
+    giveUpBtn.addEventListener('click', ()=>{ if(over) return; appendLog('USER: gave up'); finish(false) });
+    checkBtn.addEventListener('click', handleCheck);
+    guessInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') handleCheck() });
+    restartBtn.addEventListener('click', reset);
+
+    // Init
+    appendLog('secure RNG initialized');
+    setFeedback('Status: Ready — make your move', true);
+    window.addEventListener('load', ()=>{ guessInput.focus({preventScroll:true}) });
+  </script>
+</body>
+</html>
